@@ -1,0 +1,68 @@
+{
+  "name": "dsh-memory-rag",
+  "version": "0.5.0",
+  "description": "向量库作为唯一真源的 DeepSeek Harness 记忆插件：向量 + BM25 混合召回、Rerank 精排、条目时间/来源/标签与版本链，Embedding 与 Rerank 各自可选云端 DashScope 或本地 HTTP 服务。",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "memory",
+    "rag",
+    "bm25",
+    "rerank",
+    "embedding"
+  ],
+  "author": "Lexllo312",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lexllo312/dsh-memory-rag.git"
+  },
+  "homepage": "https://github.com/Lexllo312/dsh-memory-rag#readme",
+  "bugs": {
+    "url": "https://github.com/Lexllo312/dsh-memory-rag/issues"
+  },
+  "icon": "./icon.svg",
+  "type": "module",
+  "main": "index.js",
+  "scripts": {
+    "test": "node tests/run-all.mjs",
+    "test:compat": "node tests/check-dsh-compat.mjs",
+    "test:audit": "node tests/check-audit-fixes.mjs",
+    "test:py": "python local/test_server.py"
+  },
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "lib",
+    "icon.svg",
+    "locale/*.json",
+    "cordis.patch.yml",
+    "local/server.py",
+    "local/requirements.txt",
+    "local/README.md",
+    "local/start.ps1",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": ["@deepseek-ai/dsh-client-ui-settings", "@deepseek-ai/dsh-client-locale"]
+    }
+  },
+  "license": "MIT"
+}

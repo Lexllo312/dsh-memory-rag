@@ -1,0 +1,4 @@
+# 本地推理服务只依赖 transformers；torch 需按机器选择 CPU 或 CUDA 版本单独安装。
+# CPU:  pip install torch
+# CUDA: pip install torch --index-url https://download.pytorch.org/whl/cu128
+transformers>=4.51,<6

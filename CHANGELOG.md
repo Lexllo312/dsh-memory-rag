@@ -1,0 +1,21 @@
+# 更新日志（Changelog）
+
+## [0.5.0] - 2026-12-07
+
+### DSH `v0.2.2-rc.5` 契约对齐
+- 更新 `package.json`：补充 `dsh.manifestVersion: 1`、`engines.node: ">=24.9.0"`、`engines.dsh: ">=0.2.2-rc.5"`、`icon`、`./icon` 与 `./locale/*.json` 导出。
+- 新增自包含插件图标 `icon.svg` 及中英文展示元信息 `locale/en.json`、`locale/zh.json`。
+- 5 个 `memory_rag_*` 工具接入 `{ when }` 条件激活（停用或静默预设下对模型与 PTC 彻底隐藏）；只读工具 `memory_rag_search`、`memory_rag_history` 声明 `isConcurrencySafe: () => true`。
+- 全链路透传 `AbortSignal`（`exec.signal` 与 `agent/pre-step` `signal`），取消时原样透传取消原因。
+- `systemPrompt.section` 显式关闭变量插值（`interpolate: false`）；通过 `settings.configure({ auto: false }, ctx.fiber)` 关闭重复自动生成表单。
+- 客户端注册 `settings.section.icon` 自定义侧栏图标；支持宿主 `credentials.describe().masked` 脱敏预览与 `zh`/`en`/`ja`/`es`/`fr`/`de`/`ru`/`pt` 多语言回退。
+
+### 质量、安全与工程化重构
+- **模块化拆分**：将原 1,553 行的 `index.js` 拆分为 `lib/provider.js`、`lib/store.js`、`lib/retrieve.js`、`lib/tools.js` 四个单一职责模块，并补齐分形目录文档。
+- **并发与可靠性修复**：新增 `withStoreLock` 串行写锁与唯一临时文件原子落盘；损坏 `store.json` 自动备份 `.corrupt-*` 且不被旧 `MEMORY.md` 覆盖；修复 `local/server.py` 左填充批量 last-token pooling、长 Query 截断 Document、模型锁并发与 64 位 Windows 句柄类型；修复 `hybrid` 降级分数倒挂、日期正则误匹配、版本链回滚与删除指针修复；为 `agent/pre-step` 增加软时间回退。
+- **安全与体验加固**：移出 `localPython`/`apiKeyRef` 的 HTTP 可写权限；补齐 `lib/api.js` 类型/范围/长度校验与未预期 500 脱敏；为 `local/server.py` 补齐 Host/Origin/Sec-Fetch-Site 检查；`agent/pre-step` 注入正文增加 `<retrieved_memories>` 数据围栏防间接提示注入；客户端 API Key 改密码框、按需轮询本地状态、拆分按动作 `busy` 状态、新增空库引导与「清除 key / 恢复全部默认」二次确认。
+- **测试体系整理**：全部测试脚本迁入 `tests/`，移除硬编码个人路径，新增 `tests/run-all.mjs`、`tests/check-audit-fixes.mjs`、`tests/check-dsh-compat.mjs` 与 `local/test_server.py`，通过 `npm test` 一键运行。
+
+## [0.4.0] - 2026-11-20
+
+- 存储 schema 升级至 v2（时间、来源会话、标签、版本链）；接入向量 + BM25 混合召回、时间过滤与本地 Embedding/Rerank 模型控制。

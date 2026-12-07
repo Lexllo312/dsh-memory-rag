@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Memory RAG",
+    "description": "Vector-backed long-term memory with hybrid semantic and BM25 recall, reranking, revision chains, and cloud or local model backends."
+  }
+}

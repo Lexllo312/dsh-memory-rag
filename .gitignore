@@ -1,0 +1,13 @@
+_trash/
+node_modules/
+.env
+.env.*
+!.env.example
+项目记忆.md
+__pycache__/
+*.py[cod]
+local/.venv/
+local/.venv*/
+*.log
+.venv/
+torchinductor_*/

@@ -1,0 +1,7 @@
+# dsh-memory-rag bundle patch：一个 insert 注册本插件。
+# insert.name 必须是包名（pnpm add / link 后由 profile 的 node_modules 解析到 index.js）；
+# insert.id 必须与入口导出的 cordis name（'memory-rag'）一致。
+# 覆盖配置走 profile 自己的 cordis.patch.yml：`- id: memory-rag` + `config:`（id-targeted，非 insert）。
+- insert:
+    - id: memory-rag
+      name: 'dsh-memory-rag'
