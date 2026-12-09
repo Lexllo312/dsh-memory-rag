@@ -26,6 +26,31 @@
 
 ---
 
+## 效果预览
+
+**对话中的混合召回与版本链回溯**（`memory_rag_search` + `memory_rag_history`）：
+
+<p align="center">
+  <img src="./assets/screenshot-1-recall.jpg" alt="对话检索结果与版本链回溯" width="880" />
+</p>
+
+**DeepSeek Harness 设置页集成**（云端 / 本地双后端切换、检索参数与运行状态面板）：
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="./assets/screenshot-2-settings-api.png" alt="设置页：API 接入与云端/本地切换" />
+      <br /><sub>API 接入（云端 DashScope / 本地服务与凭据托管）</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="./assets/screenshot-3-settings-status.png" alt="设置页：检索参数与运行状态" />
+      <br /><sub>检索参数与实时运行状态</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## 核心特性
 
 - **零外部向量数据库与零运行时 npm 依赖**：轻量单文件 `store.json`（v2 schema），支持串行写锁、原子落盘、损坏自动 `.corrupt-*` 备份、换模型/换维度自动保留原文并支持一键重建索引。
