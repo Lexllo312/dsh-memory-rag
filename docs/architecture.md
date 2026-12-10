@@ -22,7 +22,7 @@
 | `lib/retrieve.js` | 余弦相似度、向量 + BM25 混合召回、Rerank 精排、降级融合与软时间回退 |
 | `lib/tools.js` | 5 个 `memory_rag_*` 工具定义、条件激活、并发标记、信号透传与版本链维护 |
 | `lib/memory.js` | 纯函数：store v2 迁移、中英分词、BM25、时间词/日期边界解析与格式化 |
-| `lib/api.js` | 设置页同源 API（`/memory-rag/api/*`）：信任栅栏、白名单与长度校验、5xx 脱敏 |
+| `lib/api.js` | 设置页管理面 API（`/memory-rag/api/*`）：DSH `connection.requestRejection`/`admit` 宿主准入（`auth: "required"` + fail-closed owner 校验）、JSON 类型/白名单/长度校验、5xx 脱敏 |
 | `lib/config.js` | Schemastery 配置 schema（区分可热改 volatile 与只读配置文件项） |
 | `lib/credentials.js` | 宿主 `ctx.credentials` 品牌化引用读写、脱敏 `masked` 透传与环境变量/文件回退 |
 | `lib/host.js` | 宿主 `@deepseek-ai/*` 延迟解析 |

@@ -38,9 +38,31 @@ const baseCtx = {
     handlers[event] = handler;
   },
   inject: (deps, cb) => {
-    if (deps.includes("webServer")) {
-      // 注入回调里给的是 scoped ctx，webStartup 仍然不在 inject 名单
-      cb(guard({ webServer: { register: (route) => calls.routes.push(route) }, webStartup: { trustedHosts: [] } }, deps));
+    if (deps.includes("webServer") && deps.includes("connection")) {
+      const mockConnection = {
+        admit(req) {
+          const host = String(req?.headers?.host || "");
+          if (!host.startsWith("127.0.0.1:") && !host.startsWith("localhost:")) return { rejection: 403 };
+          if (req?.headers?.["sec-fetch-site"] === "cross-site") return { rejection: 403 };
+          return { peer: { principal: { kind: "owner" } } };
+        },
+        requestRejection(req) {
+          const r = this.admit(req);
+          return "rejection" in r ? r.rejection : undefined;
+        },
+      };
+      // 注入回调里给的是 scoped ctx，只暴露已声明的 webServer 与 connection
+      cb(
+        guard(
+          {
+            webServer: { register: (route) => calls.routes.push(route) },
+            connection: mockConnection,
+            webStartup: { trustedHosts: [] },
+            get: (name) => (name === "connection" ? mockConnection : undefined),
+          },
+          deps,
+        ),
+      );
     }
   },
   // ctx.get() 是安全读：不在 inject 名单也返回 undefined 而不是抛
@@ -96,6 +118,7 @@ function makeReq(action, body, overrides = {}) {
       host: overrides.host ?? "127.0.0.1:6501",
       origin: overrides.origin ?? "http://127.0.0.1:6501",
       "sec-fetch-site": overrides.site ?? "same-origin",
+      "content-type": overrides.contentType ?? "application/json",
     },
     async *[Symbol.asyncIterator]() {
       for (const chunk of chunks) yield chunk;

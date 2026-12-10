@@ -1,6 +1,6 @@
 {
   "name": "dsh-memory-rag",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "向量库作为唯一真源的 DeepSeek Harness 记忆插件：向量 + BM25 混合召回、Rerank 精排、条目时间/来源/标签与版本链，Embedding 与 Rerank 各自可选云端 DashScope 或本地 HTTP 服务。",
   "keywords": [
     "deepseek-harness",

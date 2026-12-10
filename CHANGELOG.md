@@ -1,5 +1,15 @@
 # 更新日志（Changelog）
 
+## [0.5.1] - 2026-12-10
+
+### 安全加固（DSH 宿主准入层）
+- `index.js` 将管理面路由挂接改为 `ctx.inject(["webServer", "connection"], ...)`，缺失宿主 `connection` 服务时不暴露 HTTP 路由。
+- `lib/api.js` 接入 DSH 宿主同步准入校验（严格 fail-closed，仅放行已认证 `owner` Peer）：
+  - 在 `webServer.register` 中显式声明 `auth: "required"`（兼容 DSH `v0.2.3+` 路由级默认鉴权与 `peer` 参数）。
+  - 同步执行 `ctx.connection.requestRejection(req)`（兼容 `<= v0.2.2-rc.5`）与 `ctx.connection.admit(req)`（兼容 `v0.2.2-rc.5` 与 `v0.2.3+`），拒绝未认证（`401`）、跨站/非 owner（`403`）及服务缺失/抛错/异步/畸形响应。
+  - 所有 POST 管理接口强制要求 `Content-Type: application/json`（否则返回 `415`）。
+- 补充 `assets/icon-180.png` 市场卡片图标、`screenshots.json` 与 `README.md` 界面预览区。
+
 ## [0.5.0] - 2026-12-07
 
 ### DSH `v0.2.2-rc.5` 契约对齐

@@ -4,7 +4,7 @@
 
 | 文件 | 职责 |
 |---|---|
-| `api.js` | 设置页同源 HTTP API（`/memory-rag/api/*`）：信任栅栏、字段校验/长度上限、5xx 脱敏与动作分发 |
+| `api.js` | 设置页管理面 HTTP API（`/memory-rag/api/*`）：DSH `connection.requestRejection`/`admit` 宿主准入（fail-closed owner 校验）、JSON 媒体类型校验、字段白名单/长度上限、5xx 脱敏与动作分发 |
 | `client.js` | 浏览器设置页 UI（`settings.section` + `settings.section.icon`）、脱敏 key 展示、多语言回退与破坏性操作确认 |
 | `config.js` | Schemastery 配置 schema（区分可热改 volatile 与只读配置文件字段）及 `unwrapConfig` 解包 |
 | `credentials.js` | 宿主 `ctx.credentials` 品牌化 `credentialRef` 读写、脱敏 `masked` 透传与环境变量/文件回退 |

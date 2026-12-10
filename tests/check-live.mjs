@@ -34,7 +34,17 @@ function boot(config) {
       tools: { register: () => {} },
       on: () => {},
       inject: (deps, cb) => {
-        if (deps.includes("webServer")) cb({ webServer: { register: (r) => calls.routes.push(r) }, get: () => undefined });
+        if (deps.includes("webServer") && deps.includes("connection")) {
+          const connection = {
+            requestRejection: () => undefined,
+            admit: () => ({ peer: { principal: { kind: "owner" } } }),
+          };
+          cb({
+            webServer: { register: (r) => calls.routes.push(r) },
+            connection,
+            get: (name) => (name === "connection" ? connection : undefined),
+          });
+        }
       },
       get: () => undefined,
       effect: (fn) => fn(),
@@ -64,7 +74,12 @@ async function callApi(route, action, body = {}) {
     {
       method: "POST",
       url: "/memory-rag/api/" + action,
-      headers: { host: "127.0.0.1:2396", origin: "http://127.0.0.1:2396", "sec-fetch-site": "same-origin" },
+      headers: {
+        host: "127.0.0.1:2396",
+        origin: "http://127.0.0.1:2396",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json",
+      },
       async *[Symbol.asyncIterator]() {
         yield Buffer.from(JSON.stringify(body));
       },

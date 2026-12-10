@@ -84,10 +84,15 @@ console.log("\n=== 3. lib/api.js 安全白名单、字段校验与异步 storeSt
     minScore: 0.05,
     apiKeyRef: "MEMORY_RAG_API_KEY",
   };
+  const ownerConnection = {
+    requestRejection: () => undefined,
+    admit: () => ({ peer: { principal: { kind: "owner" } } }),
+  };
   registerApi({
     ctx: {
       webServer: { register: (r) => routes.push(r) },
-      get: () => undefined,
+      connection: ownerConnection,
+      get: (name) => (name === "connection" ? ownerConnection : undefined),
     },
     deps: {
       getConfig: () => mockConfig,
@@ -120,7 +125,12 @@ console.log("\n=== 3. lib/api.js 安全白名单、字段校验与异步 storeSt
       {
         method: "POST",
         url: `/memory-rag/api/${action}`,
-        headers: { host: "127.0.0.1:2396", origin: "http://127.0.0.1:2396", "sec-fetch-site": "same-origin" },
+        headers: {
+          host: "127.0.0.1:2396",
+          origin: "http://127.0.0.1:2396",
+          "sec-fetch-site": "same-origin",
+          "content-type": "application/json",
+        },
         async *[Symbol.asyncIterator]() {
           yield Buffer.from(JSON.stringify(body));
         },
@@ -129,6 +139,8 @@ console.log("\n=== 3. lib/api.js 安全白名单、字段校验与异步 storeSt
     );
     return { status: res.status, ...res.body };
   }
+
+  check("route 声明 auth: required（兼容 DSH v0.2.3+）", routes[0].auth === "required", JSON.stringify(routes[0].auth));
 
   const st = await call("status");
   check("status 等待异步 storeStats", st.status === 200 && st.value.store.chunks === 42, JSON.stringify(st));
@@ -161,7 +173,11 @@ console.log("\n=== 3. lib/api.js 安全白名单、字段校验与异步 storeSt
   // 未预期 500 内部异常必须脱敏，不得泄露原始堆栈/路径
   const errRoutes = [];
   registerApi({
-    ctx: { webServer: { register: (r) => errRoutes.push(r) }, get: () => undefined },
+    ctx: {
+      webServer: { register: (r) => errRoutes.push(r) },
+      connection: ownerConnection,
+      get: (name) => (name === "connection" ? ownerConnection : undefined),
+    },
     deps: {
       getConfig: () => mockConfig,
       getSettingsFace: () => null,
@@ -188,7 +204,12 @@ console.log("\n=== 3. lib/api.js 安全白名单、字段校验与异步 storeSt
       {
         method: "POST",
         url: "/memory-rag/api/status",
-        headers: { host: "127.0.0.1:2396", origin: "http://127.0.0.1:2396", "sec-fetch-site": "same-origin" },
+        headers: {
+          host: "127.0.0.1:2396",
+          origin: "http://127.0.0.1:2396",
+          "sec-fetch-site": "same-origin",
+          "content-type": "application/json",
+        },
         async *[Symbol.asyncIterator]() {
           yield Buffer.from("{}");
         },
@@ -202,6 +223,114 @@ console.log("\n=== 3. lib/api.js 安全白名单、字段校验与异步 storeSt
     "未预期 500 错误脱敏不泄露内部路径",
     res500.status === 500 && !String(res500.body?.error?.message || "").includes("C:/Users/secret"),
     JSON.stringify(res500.body),
+  );
+
+  // 3b. DSH 宿主准入校验（connection.requestRejection / connection.admit / owner / fail-closed / JSON Content-Type）
+  async function invokeWithAdmission(connection, reqOverrides = {}, routePeer = undefined) {
+    const r = [];
+    registerApi({
+      ctx: {
+        webServer: { register: (route) => r.push(route) },
+        connection,
+        get: (name) => (name === "connection" ? connection : undefined),
+      },
+      deps: {
+        getConfig: () => mockConfig,
+        getSettingsFace: () => null,
+        storeStats: async () => ({ chunks: 0, stale: false }),
+        describeApiKey: async () => ({ configured: false, writable: false }),
+        retrieve: async () => [],
+        testConnection: async () => ({ ok: true }),
+        rebuildIndex: async () => ({ ok: true }),
+        listModels: async () => ({ embedding: [], rerank: [] }),
+        localStatus: async () => ({ reachable: false }),
+        localStart: async () => ({ reachable: true }),
+        localStop: async () => ({ reachable: true }),
+        writeApiKey: async () => ({ ok: true }),
+        clearApiKey: async () => ({ ok: true }),
+      },
+    });
+    const res = { status: 0, body: null, writeHead(s) { this.status = s; }, end(p) { this.body = JSON.parse(p); } };
+    const req = {
+      method: reqOverrides.method ?? "POST",
+      url: "/memory-rag/api/status",
+      headers: reqOverrides.headers ?? {
+        host: "127.0.0.1:2396",
+        origin: "http://127.0.0.1:2396",
+        "sec-fetch-site": "same-origin",
+        "content-type": "application/json",
+      },
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from("{}");
+      },
+    };
+    await r[0].handler(req, res, routePeer);
+    return { status: res.status, ...res.body };
+  }
+
+  check("无 connection 服务时 fail-closed 返回 503", (await invokeWithAdmission(undefined)).status === 503);
+  check("connection 缺失准入方法时 fail-closed 返回 503", (await invokeWithAdmission({})).status === 503);
+  check(
+    "requestRejection 返回 401 时拒绝 401",
+    (await invokeWithAdmission({ requestRejection: () => 401, admit: () => ({ peer: { principal: { kind: "owner" } } }) })).status === 401,
+  );
+  check(
+    "requestRejection 返回 403 时拒绝 403",
+    (await invokeWithAdmission({ requestRejection: () => 403, admit: () => ({ peer: { principal: { kind: "owner" } } }) })).status === 403,
+  );
+  check(
+    "requestRejection 抛错时 fail-closed 拒绝 403",
+    (await invokeWithAdmission({ requestRejection: () => { throw new Error("boom"); } })).status === 403,
+  );
+  check(
+    "requestRejection 返回 Promise（异步）时 fail-closed 拒绝 403",
+    (await invokeWithAdmission({ requestRejection: async () => undefined })).status === 403,
+  );
+  check(
+    "admit 返回 { rejection: 401 } 时拒绝 401",
+    (await invokeWithAdmission({ admit: () => ({ rejection: 401 }) })).status === 401,
+  );
+  check(
+    "admit 返回 { rejection: 403 } 时拒绝 403",
+    (await invokeWithAdmission({ admit: () => ({ rejection: 403 }) })).status === 403,
+  );
+  check(
+    "admit 返回非 owner peer（如 guest）时拒绝 403",
+    (await invokeWithAdmission({ admit: () => ({ peer: { principal: { kind: "guest" } } }) })).status === 403,
+  );
+  check(
+    "admit 返回畸形/null 或 Promise 时 fail-closed 拒绝 403",
+    (await invokeWithAdmission({ admit: () => null })).status === 403 &&
+      (await invokeWithAdmission({ admit: async () => ({ peer: { principal: { kind: "owner" } } }) })).status === 403,
+  );
+  check(
+    "DSH v0.2.3+ 仅提供 admit(req) + owner peer 时放行 200",
+    (await invokeWithAdmission({ admit: () => ({ peer: { principal: { kind: "owner" } } }) }, {}, { principal: { kind: "owner" } })).status === 200,
+  );
+  check(
+    "第 3 参数 routePeer 为非 owner 时拒绝 403",
+    (await invokeWithAdmission({ admit: () => ({ peer: { principal: { kind: "owner" } } }) }, {}, { principal: { kind: "viewer" } })).status === 403,
+  );
+  check(
+    "Sec-Fetch-Site: cross-site 直接拒绝 403",
+    (
+      await invokeWithAdmission(ownerConnection, {
+        headers: { host: "127.0.0.1:2396", "sec-fetch-site": "cross-site", "content-type": "application/json" },
+      })
+    ).status === 403,
+  );
+  check(
+    "POST 缺少或非 application/json 的 Content-Type 拒绝 415",
+    (
+      await invokeWithAdmission(ownerConnection, {
+        headers: { host: "127.0.0.1:2396", "sec-fetch-site": "same-origin", "content-type": "text/plain" },
+      })
+    ).status === 415 &&
+      (
+        await invokeWithAdmission(ownerConnection, {
+          headers: { host: "127.0.0.1:2396", "sec-fetch-site": "same-origin" },
+        })
+      ).status === 415,
   );
 }
 
@@ -230,7 +359,17 @@ console.log("\n=== 4. index.js 全链路回归（并发写、版本链、降级�
             handlers[event] = fn;
           },
           inject: (deps, cb) => {
-            if (deps.includes("webServer")) cb({ webServer: { register: (r) => routes.push(r) }, get: () => undefined });
+            if (deps.includes("webServer") && deps.includes("connection")) {
+              const connection = {
+                requestRejection: () => undefined,
+                admit: () => ({ peer: { principal: { kind: "owner" } } }),
+              };
+              cb({
+                webServer: { register: (r) => routes.push(r) },
+                connection,
+                get: (name) => (name === "connection" ? connection : undefined),
+              });
+            }
           },
           get: () => undefined,
           effect: (fn) => {
@@ -251,6 +390,30 @@ console.log("\n=== 4. index.js 全链路回归（并发写、版本链、降级�
       localAutoStart: false,
       dims: 4,
     });
+    // 4a.5 若宿主仅有 webServer 而无 connection，index.js 必须不挂载管理面路由（fail-closed）
+    const webOnlyRoutes = [];
+    apply(
+      {
+        systemPrompt: { section: () => {} },
+        tools: { register: () => {} },
+        on: () => {},
+        inject: (deps, cb) => {
+          if (deps.every((d) => d === "webServer")) cb({ webServer: { register: (r) => webOnlyRoutes.push(r) } });
+        },
+        get: () => undefined,
+        effect: (fn) => {
+          const c = fn();
+          if (typeof c === "function") cleanups.push(c);
+        },
+      },
+      {
+        storePath: join(workdir, "webonly.json"),
+        legacyImportPath: join(workdir, "none.md"),
+        localAutoStart: false,
+      },
+    );
+    check("缺失 connection 服务时不挂载 /memory-rag/api 路由", webOnlyRoutes.length === 0, webOnlyRoutes.length);
+
     // status 自动等待 ready()，无需手动 sleep
     const callRoute = async (route, action, body = {}) => {
       const res = { status: 0, body: null, writeHead(s) { this.status = s; }, end(p) { this.body = JSON.parse(p); } };
@@ -258,7 +421,12 @@ console.log("\n=== 4. index.js 全链路回归（并发写、版本链、降级�
         {
           method: "POST",
           url: `/memory-rag/api/${action}`,
-          headers: { host: "127.0.0.1:2396", origin: "http://127.0.0.1:2396", "sec-fetch-site": "same-origin" },
+          headers: {
+            host: "127.0.0.1:2396",
+            origin: "http://127.0.0.1:2396",
+            "sec-fetch-site": "same-origin",
+            "content-type": "application/json",
+          },
           async *[Symbol.asyncIterator]() {
             yield Buffer.from(JSON.stringify(body));
           },

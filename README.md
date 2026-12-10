@@ -70,7 +70,7 @@
   - 设置页深度集成：`settings.section` + `settings.section.icon` 自定义图标、`settings.configure({ auto: false })` 关闭重复自动表单、插件管理页图标与中英文元信息、宿主 `credentials.describe().masked` 脱敏预览、多语言自动回退。
 - **纵深安全边界**：
   - API Key 统一走宿主 `ctx.credentials`，前端只写不回显；高危配置（`localPython` / `apiKeyRef`）禁止通过 HTTP 接口修改。
-  - 同源管理面强制 Host / Origin / `Sec-Fetch-Site` 信任栅栏、字段白名单与长度上限校验、未预期 5xx 错误脱敏；注入上下文采用 `<retrieved_memories>` 数据围栏并转义闭合标签，降低间接提示注入风险。
+  - 管理面 HTTP 路由（`/memory-rag/api/*`）接入 DSH 宿主准入层（`auth: "required"` + 同步 `ctx.connection.requestRejection` / `ctx.connection.admit` fail-closed `owner` 校验）、强制 `Content-Type: application/json`、字段白名单与长度上限校验、未预期 5xx 错误脱敏；注入上下文采用 `<retrieved_memories>` 数据围栏并转义闭合标签，降低间接提示注入风险。
 
 ---
 

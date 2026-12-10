@@ -33,7 +33,7 @@ export { chunkMarkdown } from "./lib/store.js";
 export { cosine } from "./lib/retrieve.js";
 
 export const name = "memory-rag";
-// webServer / settings / credentials 均是可选依赖（无 Web 面的 profile 可能缺失），通过 ctx.inject 按需挂接。
+// webServer / connection / settings / credentials 均是可选依赖（无 Web 面的 profile 可能缺失），通过 ctx.inject 按需挂接。
 export const inject = ["systemPrompt", "tools"];
 export { Config };
 
@@ -306,7 +306,8 @@ export function apply(ctx, config) {
     }
   });
 
-  ctx.inject(["webServer"], (scoped) => {
+  // webServer 与 connection 成对注入：无宿主 connection 准入服务时不挂载管理面路由（fail-closed）。
+  ctx.inject(["webServer", "connection"], (scoped) => {
     registerApi({
       ctx: scoped,
       deps: {
