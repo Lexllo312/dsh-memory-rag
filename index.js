@@ -376,7 +376,7 @@ export function apply(ctx, config) {
   });
 
   // webServer 与 connection 成对注入：无宿主 connection 准入服务时不挂载管理面路由（fail-closed）。
-  ctx.inject(["webServer", "connection"], (scoped) => {
+  ctx.inject(["webServer", "connection", "connection.authentication"], (scoped) => {
     registerApi({
       ctx: scoped,
       deps: {
