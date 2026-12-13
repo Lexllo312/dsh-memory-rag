@@ -14,4 +14,4 @@
 | `provider.js` | URL 规整、模型目录分类、协作式 `AbortSignal` 工具与云端/本地 Embedding/Rerank 客户端 |
 | `retrieve.js` | 余弦相似度、向量 + BM25 混合召回、Rerank 精排、中止透传与降级/软时间回退 |
 | `store.js` | `store.json` 加载、一次性 `MEMORY.md` 切块导入、串行写锁、原子落盘、损坏/过期备份与索引重建 |
-| `tools.js` | 5 个 `memory_rag_*` 工具注册（含 `{ when }` 条件激活、只读并行安全 `isConcurrencySafe` 与版本链维护） |
+| `tools.js` | 5 个 `memory_rag_*` 工具注册（DSH v0.3.0 `AgentToolRegistry` + `ctx.tools.include()` 按 Agent 可见性、`host: "independent"`、只读并行安全 `isConcurrencySafe` 与版本链维护） |

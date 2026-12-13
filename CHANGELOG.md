@@ -1,5 +1,14 @@
 # 更新日志（Changelog）
 
+## [0.6.0] - 2026-12-13
+
+### DSH `v0.3.0-rc.1` 契约对齐
+- **工具注册表重构迁移（Breaking）**：移除已废弃的 `ctx.tools.register(def, { when })`，改为通过 `@deepseek-ai/dsh-tools/pipeline` 的 `AgentToolRegistry` + `ctx.tools.include(registry)` 注册全部 5 个 `memory_rag_*` 工具，并结合 `ctx.agents.list()`、`agent/created`、`agent/disposed`、`session/event`（`agent-preset/selected`）与设置页保存回调按 Agent 实时同步可见工具集。
+- **执行宿主声明**：5 个 `memory_rag_*` 工具声明 `host: "independent"`，在远程 SSH 执行宿主会话下仍可正常读写本地向量记忆库。
+- **System Prompt 退出通知**：`ctx.systemPrompt.section` 新增 `retirement` 声明，在插件停用或进入静默预设后向已见过该节的会话明确撤回提示指令。
+- **运行时与清单对齐**：`package.json` 升级 `engines.node` 为 `^24.22.3 || >=26.13.1`、`engines.dsh` 为 `^0.3.0-rc.1`；客户端 `lib/client.js` 兼容 React 19 与 `locale.getSnapshot()` / `getLocale()` 双签名。
+- **测试更新**：升级 `tests/helpers/host-stub.mjs` 与 `tests/check-dsh-compat.mjs`，完整覆盖 `AgentToolRegistry` 同步、卸载清理与 `v0.3.0-rc.1` 契约回归。
+
 ## [0.5.1] - 2026-12-10
 
 ### 安全加固（DSH 宿主准入层）

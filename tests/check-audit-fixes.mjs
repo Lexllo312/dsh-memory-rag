@@ -140,7 +140,7 @@ console.log("\n=== 3. lib/api.js 安全白名单、字段校验与异步 storeSt
     return { status: res.status, ...res.body };
   }
 
-  check("route 声明 auth: required（兼容 DSH v0.2.3+）", routes[0].auth === "required", JSON.stringify(routes[0].auth));
+  check("route 声明 auth: required（兼容 DSH v0.3.0+）", routes[0].auth === "required", JSON.stringify(routes[0].auth));
 
   const st = await call("status");
   check("status 等待异步 storeStats", st.status === 200 && st.value.store.chunks === 42, JSON.stringify(st));
@@ -304,7 +304,7 @@ console.log("\n=== 3. lib/api.js 安全白名单、字段校验与异步 storeSt
       (await invokeWithAdmission({ admit: async () => ({ peer: { principal: { kind: "owner" } } }) })).status === 403,
   );
   check(
-    "DSH v0.2.3+ 仅提供 admit(req) + owner peer 时放行 200",
+    "DSH v0.3.0+ 仅提供 admit(req) + owner peer 时放行 200",
     (await invokeWithAdmission({ admit: () => ({ peer: { principal: { kind: "owner" } } }) }, {}, { principal: { kind: "owner" } })).status === 200,
   );
   check(

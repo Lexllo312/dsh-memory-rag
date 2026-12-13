@@ -4,13 +4,13 @@
 
 ## 目标宿主与契约
 
-- 目标宿主：**DeepSeek Harness `v0.2.2-rc.5`**（`@deepseek-ai/dsh@latest`），运行时要求 **Node.js `>= 24.9.0`**。
-- 清单声明：`dsh.manifestVersion: 1`、`engines.node` / `engines.dsh`、`icon.svg`、`locale/{en,zh}.json`。
+- 目标宿主：**DeepSeek Harness `v0.3.0-rc.1`**，运行时要求 **Node.js `^24.22.3 || >=26.13.1`**。
+- 清单声明：`dsh.manifestVersion: 1`、`engines.node` / `engines.dsh: "^0.3.0-rc.1"`、`icon.svg`、`locale/{en,zh}.json`。
 - 宿主交互：
-  - `ctx.tools.register(def, { when })`：停用或命中 `silentPresets` 时对模型和 PTC 隐藏全部 5 个工具；`memory_rag_search` / `memory_rag_history` 声明 `isConcurrencySafe: () => true`。
-  - `ctx.systemPrompt.section({ interpolate: false })`：禁用变量插值，防止路径字面量触发模板解析错误。
+  - `AgentToolRegistry`（`@deepseek-ai/dsh-tools/pipeline`）+ `ctx.tools.include(registry)`：按 Agent 动态同步工具可见性（监听 `agent/created`、`agent/disposed`、`session/event`、`ctx.agents.list()` 与设置变更），停用或命中 `silentPresets` 时对模型和 PTC 隐藏全部 5 个工具；全部工具声明 `host: "independent"`，`memory_rag_search` / `memory_rag_history` 声明 `isConcurrencySafe: () => true`。
+  - `ctx.systemPrompt.section({ interpolate: false, retirement })`：禁用变量插值并在停用/静默时提供退出通知。
   - `ctx.settings.configure({ auto: false }, ctx.fiber)`：关闭重复自动生成表单，由插件自定义设置页接管。
-  - `slots.inject('settings.section')` + `slots.inject('settings.section.icon')`：提供自定义设置页与侧栏图标，并自动接入插件管理页。
+  - `slots.inject('settings.section')` + `slots.inject('settings.section.icon')`：提供自定义设置页与侧栏图标（兼容 React 19 客户端运行时），并自动接入插件管理页。
 
 ## 文件分工
 
@@ -20,7 +20,7 @@
 | `lib/provider.js` | URL 规整、模型目录分类、协作式 `AbortSignal` 封装与云端/本地 Embedding & Rerank 客户端 |
 | `lib/store.js` | `store.json` 加载、一次性 `MEMORY.md` 导入、串行写锁、原子落盘、损坏/过期备份与索引重建 |
 | `lib/retrieve.js` | 余弦相似度、向量 + BM25 混合召回、Rerank 精排、降级融合与软时间回退 |
-| `lib/tools.js` | 5 个 `memory_rag_*` 工具定义、条件激活、并发标记、信号透传与版本链维护 |
+| `lib/tools.js` | 5 个 `memory_rag_*` 工具定义、`AgentToolRegistry` 按 Agent 可见性、`host: "independent"`、并发标记、信号透传与版本链维护 |
 | `lib/memory.js` | 纯函数：store v2 迁移、中英分词、BM25、时间词/日期边界解析与格式化 |
 | `lib/api.js` | 设置页管理面 API（`/memory-rag/api/*`）：DSH `connection.requestRejection`/`admit` 宿主准入（`auth: "required"` + fail-closed owner 校验）、JSON 类型/白名单/长度校验、5xx 脱敏 |
 | `lib/config.js` | Schemastery 配置 schema（区分可热改 volatile 与只读配置文件项） |

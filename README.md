@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.2.2-rc.5"><img src="https://img.shields.io/badge/DeepSeek%20Harness-v0.2.2--rc.5-0F766E" alt="DeepSeek Harness v0.2.2-rc.5" /></a>
-  <img src="https://img.shields.io/badge/Node.js-%3E%3D24.9.0-339933" alt="Node.js >= 24.9.0" />
+  <a href="https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.1"><img src="https://img.shields.io/badge/DeepSeek%20Harness-v0.3.0--rc.1-0F766E" alt="DeepSeek Harness v0.3.0-rc.1" /></a>
+  <img src="https://img.shields.io/badge/Node.js-24.22.3%2B%20%7C%2026.13.1%2B-339933" alt="Node.js ^24.22.3 || >=26.13.1" />
   <img src="https://img.shields.io/badge/Runtime%20Deps-0-blue" alt="Zero Runtime Dependencies" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow" alt="MIT License" /></a>
 </p>
@@ -63,11 +63,11 @@
   - 写入时自动记录当前会话 `sourceSessionId` 与时间戳，支持 `tags`、`eventAt` 与 `memory_rag_history` 链路回溯。
 - **云端 / 本地双后端自由混搭**：
   - Embedding 与 Rerank 各自独立选择云端（DashScope / OpenAI 兼容面）或本地 HTTP 服务（配套 [`local/server.py`](local/server.py)，支持 `Qwen3-Embedding` / `Qwen3-Reranker`、CUDA/CPU 自动设备选择、懒加载、单模型显存装卸载与随 DSH 启停）。
-- **完整对齐 DeepSeek Harness `v0.2.2-rc.5` 契约**：
-  - 条件工具激活（`{ when }`）：停用或命中 `silentPresets`（如 `minimal`）时对模型与 PTC 彻底隐藏，零 token 开销。
+- **完整对齐 DeepSeek Harness `v0.3.0-rc.1` 契约**：
+  - 按 Agent 工具可见性（`AgentToolRegistry` + `ctx.tools.include()`）：随 `agent/created`、`session/event`、`ctx.agents.list()` 与设置变更同步，停用或命中 `silentPresets`（如 `minimal`）时对模型与 PTC 彻底隐藏，零 token 开销；全部工具声明 `host: "independent"`（兼容远程 SSH 执行宿主会话）。
   - 只读工具并行安全（`isConcurrencySafe`）：`memory_rag_search` 与 `memory_rag_history` 支持与同批只读工具并行调度。
-  - 协作式取消（`AbortSignal`）：全链路透传 `exec.signal` 与 `agent/pre-step` 取消信号。
-  - 设置页深度集成：`settings.section` + `settings.section.icon` 自定义图标、`settings.configure({ auto: false })` 关闭重复自动表单、插件管理页图标与中英文元信息、宿主 `credentials.describe().masked` 脱敏预览、多语言自动回退。
+  - 协作式取消（`AbortSignal`）：全链路透传 `exec.signal` 与 `agent/pre-step` 取消信号；`systemPrompt.section` 声明 `interpolate: false` 与 `retirement` 退出通知。
+  - 设置页深度集成（兼容 React 19 客户端运行时）：`settings.section` + `settings.section.icon` 自定义图标、`settings.configure({ auto: false })` 关闭重复自动表单、插件管理页图标与中英文元信息、宿主 `credentials.describe().masked` 脱敏预览、多语言自动回退。
 - **纵深安全边界**：
   - API Key 统一走宿主 `ctx.credentials`，前端只写不回显；高危配置（`localPython` / `apiKeyRef`）禁止通过 HTTP 接口修改。
   - 管理面 HTTP 路由（`/memory-rag/api/*`）接入 DSH 宿主准入层（`auth: "required"` + 同步 `ctx.connection.requestRejection` / `ctx.connection.admit` fail-closed `owner` 校验）、强制 `Content-Type: application/json`、字段白名单与长度上限校验、未预期 5xx 错误脱敏；注入上下文采用 `<retrieved_memories>` 数据围栏并转义闭合标签，降低间接提示注入风险。
@@ -98,8 +98,8 @@ flowchart LR
 
 ## 环境要求
 
-- **DeepSeek Harness**：`>= 0.2.2-rc.5`（当前 `@deepseek-ai/dsh@latest` 稳定版）
-- **Node.js**：`>= 24.9.0`
+- **DeepSeek Harness**：`^0.3.0-rc.1`
+- **Node.js**：`^24.22.3 || >=26.13.1`
 - **本地模型服务（可选）**：Python `>= 3.10` + `torch` + `transformers`（仅使用 `local` 后端时需要）
 
 ---
@@ -206,7 +206,7 @@ npm test
 单项测试与本地真机模型验证：
 
 ```powershell
-npm run test:compat          # DSH v0.2.2-rc.5 契约回归
+npm run test:compat          # DSH v0.3.0-rc.1 契约回归
 npm run test:audit           # 安全、并发写、版本链、围栏与 UI 审计回归
 npm run test:py              # local/server.py 单元测试
 
@@ -225,8 +225,8 @@ node tests/check-local-control.mjs
 
 ## 版本兼容性说明
 
-- 当前版本（`v0.5.0`）已对齐 **DeepSeek Harness `v0.2.2-rc.5`**（最新稳定/RC 通道）。
-- 上游 `v0.2.3-alpha.*` 开发分支包含尚未定型的破坏性改动（如工具注册表重构、`dsh-session` 拆分与 React 19），待 `v0.2.3` 进入稳定通道后再评估适配。
+- 当前版本（`v0.6.0`）已对齐 **DeepSeek Harness `v0.3.0-rc.1`**（适配 `AgentToolRegistry` + `ctx.tools.include()` 工具注册表重构、React 19 客户端运行时与 Node.js `^24.22.3 || >=26.13.1`）。
+- 如仍运行 DSH `v0.2.2-rc.5`，请使用本仓库 `v0.5.1` 版本。
 
 ---
 

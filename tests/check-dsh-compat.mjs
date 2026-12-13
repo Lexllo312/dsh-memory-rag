@@ -1,9 +1,9 @@
-// DSH v0.2.2-rc.5 契约对齐离线回归测试：
-//   1. package.json manifest（manifestVersion、engines、icon、locale exports/files）
-//   2. 条件工具注册 { when }（静默预设与 enabled 切换）
+// DSH v0.3.0-rc.1 契约对齐离线回归测试：
+//   1. package.json manifest（manifestVersion、engines.node ^24.22.3 || >=26.13.1、engines.dsh ^0.3.0-rc.1、icon、locale exports/files）
+//   2. 工具注册表重构：AgentToolRegistry + ctx.tools.include() + host: "independent"（按 Agent 同步可见性：已有 Agent / agent/created / session/event / enabled 切换）
 //   3. 只读工具并行安全标记 isConcurrencySafe
 //   4. 协作式取消信号（exec.signal 与 agent/pre-step signal，含 DSH 取消原因对象）
-//   5. systemPrompt.section({ interpolate: false }) 与 settings.configure({ auto: false }, ctx.fiber)
+//   5. systemPrompt.section({ interpolate: false, retirement }) 与 settings.configure({ auto: false }, ctx.fiber)
 //   6. credentials.js 品牌化 credentialRef 与 masked 脱敏预览透传
 //   7. 客户端 settings.section.icon、多语言回退（ja/fr/en-US -> en，zh-CN -> zh）与 masked 展示
 import Module from "node:module";
@@ -11,10 +11,44 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+class MockAgentToolRegistry {
+  constructor() {
+    this.defs = new Map();
+    this.added = new WeakMap();
+    this.disposedTools = 0;
+  }
+  register(def) {
+    this.defs.set(def.name, def);
+    return () => {
+      if (this.defs.get(def.name) === def) {
+        this.defs.delete(def.name);
+        this.disposedTools++;
+      }
+    };
+  }
+  get(name, scope) {
+    if (scope !== undefined && this.added.get(scope)?.has(name) !== true) return undefined;
+    return this.defs.get(name);
+  }
+  getAll(scope) {
+    const all = [...this.defs.values()];
+    if (scope === undefined) return all;
+    const names = this.added.get(scope);
+    return names === undefined ? [] : all.filter((tool) => names.has(tool.name));
+  }
+  set(agent, names) {
+    for (const name of names) {
+      if (!this.defs.has(name)) throw new Error(`cannot add unregistered tool "${name}" to an Agent`);
+    }
+    this.added.set(agent, new Set(names));
+  }
+}
+
 let brandedRefs = [];
 const origLoad = Module._load;
 Module._load = function (request, parent, isMain) {
   if (request === "@deepseek-ai/dsh-tools") return { defineTool: (def) => def };
+  if (request === "@deepseek-ai/dsh-tools/pipeline") return { AgentToolRegistry: MockAgentToolRegistry };
   if (request === "@deepseek-ai/dsh-llm") {
     return { createUserMessage: (msg) => ({ role: "user", ...msg }) };
   }
@@ -42,12 +76,12 @@ function check(label, condition, detail) {
   }
 }
 
-console.log("=== 1. package.json manifest 与展示元信息（DSH v0.2.2-rc.5）===");
+console.log("=== 1. package.json manifest 与展示元信息（DSH v0.3.0-rc.1）===");
 {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   check("dsh.manifestVersion === 1", pkg.dsh?.manifestVersion === 1, JSON.stringify(pkg.dsh));
-  check("engines.node >= 24.9.0", pkg.engines?.node === ">=24.9.0", JSON.stringify(pkg.engines));
-  check("engines.dsh 声明 v0.2.2-rc.5+", typeof pkg.engines?.dsh === "string" && pkg.engines.dsh.includes("0.2.2-rc.5"), JSON.stringify(pkg.engines));
+  check("engines.node 对齐 ^24.22.3 || >=26.13.1", pkg.engines?.node === "^24.22.3 || >=26.13.1", JSON.stringify(pkg.engines));
+  check("engines.dsh 声明 ^0.3.0-rc.1", pkg.engines?.dsh === "^0.3.0-rc.1", JSON.stringify(pkg.engines));
   check("声明 package.json.icon 且导出 ./icon", pkg.icon === "./icon.svg" && pkg.exports?.["./icon"] === "./icon.svg");
   const iconUrl = new URL("../icon.svg", import.meta.url);
   check("icon.svg 存在且 <= 256 KiB", existsSync(iconUrl) && statSync(iconUrl).size <= 256 * 1024);
@@ -60,20 +94,27 @@ console.log("=== 1. package.json manifest 与展示元信息（DSH v0.2.2-rc.5�
   check("locale/zh.json 包含非空 meta.title 与 meta.description", Boolean(zhMeta?.meta?.title && zhMeta?.meta?.description));
 }
 
-console.log("\n=== 2. 宿主插件契约（when / isConcurrencySafe / signal / interpolate / settings.configure）===");
+console.log("\n=== 2. 宿主插件契约（AgentToolRegistry / host: independent / isConcurrencySafe / signal / retirement / settings.configure）===");
 {
-  const workdir = mkdtempSync(join(tmpdir(), "mr-dsh022-"));
+  const workdir = mkdtempSync(join(tmpdir(), "mr-dsh030-"));
   const cleanups = [];
   try {
     let enabled = true;
     const storePath = join(workdir, "{{literal}}", "store.json");
-    const toolRegs = [];
+    const legacyRegisters = [];
+    const includedRegistries = [];
+    let unincluded = 0;
     const promptSections = [];
     const handlers = {};
+    const routes = [];
     const configureCalls = [];
     let unconfigured = 0;
     const fiber = { uid: "test-fiber", ctx: { fiber: null } };
     fiber.ctx.fiber = fiber;
+
+    const existingNormalAgent = { id: "s1", session: { id: "s1", header: { agentPreset: "default" } } };
+    const existingSilentAgent = { id: "s2", session: { id: "s2", header: { agentPreset: "minimal" } } };
+    const liveAgents = [existingNormalAgent, existingSilentAgent];
 
     const ctx = {
       fiber,
@@ -81,18 +122,40 @@ console.log("\n=== 2. 宿主插件契约（when / isConcurrencySafe / signal / i
         section: (sec) => promptSections.push(sec),
       },
       tools: {
-        register: (def, options) => toolRegs.push({ def, options }),
+        register: (def, options) => legacyRegisters.push({ def, options }),
+        include: (registry) => {
+          includedRegistries.push(registry);
+          return () => {
+            unincluded++;
+          };
+        },
       },
       on: (event, fn) => {
         handlers[event] = fn;
       },
       inject: (deps, cb) => {
+        if (deps.includes("agents")) {
+          const scopedCleanups = [];
+          cb({
+            agents: {
+              list: () => liveAgents,
+              get: (id) => liveAgents.find((a) => a.id === id),
+            },
+            effect: (fn) => {
+              const disposer = fn();
+              if (typeof disposer === "function") scopedCleanups.push(disposer);
+            },
+          });
+          cleanups.push(...scopedCleanups);
+        }
         if (deps.includes("settings")) {
           const scopedCleanups = [];
           cb({
             settings: {
               describe: () => [{ ns: "memory-rag", value: { enabled }, revision: 1 }],
-              replace: async () => {},
+              replace: async (_ns, merged) => {
+                if (typeof merged?.enabled === "boolean") enabled = merged.enabled;
+              },
               configure: (presentation, owner) => {
                 configureCalls.push({ presentation, owner });
                 return () => {
@@ -106,6 +169,14 @@ console.log("\n=== 2. 宿主插件契约（when / isConcurrencySafe / signal / i
             },
           });
           cleanups.push(...scopedCleanups);
+        }
+        if (deps.includes("webServer") && deps.includes("connection")) {
+          const connection = { admit: () => ({ peer: { principal: { kind: "owner" } } }) };
+          cb({
+            webServer: { register: (route) => routes.push(route) },
+            connection,
+            get: (name) => (name === "connection" ? connection : undefined),
+          });
         }
       },
       get: () => undefined,
@@ -159,9 +230,10 @@ console.log("\n=== 2. 宿主插件契约（when / isConcurrencySafe / signal / i
       silentPresets: ["minimal"],
     });
 
-    // 2a. systemPrompt.section({ interpolate: false })
+    // 2a. systemPrompt.section({ interpolate: false, retirement })
     check("systemPrompt.section 声明 interpolate: false", promptSections.length === 1 && promptSections[0].interpolate === false);
-    const renderedPrompt = promptSections[0].text({ agent: { session: { id: "s1", header: { agentPreset: "default" } } } });
+    check("systemPrompt.section 声明非空 retirement 退出通知", typeof promptSections[0].retirement === "string" && promptSections[0].retirement.length > 0);
+    const renderedPrompt = promptSections[0].text({ agent: existingNormalAgent });
     check("systemPrompt 保留路径中的 {{literal}} 字面量", renderedPrompt.includes("{{literal}}"));
 
     // 2b. settings.configure({ auto: false }, ctx.fiber)
@@ -171,18 +243,50 @@ console.log("\n=== 2. 宿主插件契约（when / isConcurrencySafe / signal / i
       `calls=${configureCalls.length}, auto=${configureCalls[0]?.presentation?.auto}`,
     );
 
-    // 2c. 条件工具注册 { when }
-    check("注册了全部 5 个工具且均携带 when 条件", toolRegs.length === 5 && toolRegs.every((r) => typeof r.options?.when === "function"));
-    const normalCtx = { agent: { session: { id: "s1", header: { agentPreset: "default" } } } };
-    const silentCtx = { agent: { session: { id: "s2", header: { agentPreset: "minimal" } } } };
-    check("普通预设下 5 个工具 when 均返回 true", toolRegs.every((r) => r.options.when(normalCtx) === true));
-    check("minimal 静默预设下 5 个工具 when 均返回 false", toolRegs.every((r) => r.options.when(silentCtx) === false));
-    enabled = false;
-    check("enabled=false 时 5 个工具 when 均返回 false", toolRegs.every((r) => r.options.when(normalCtx) === false));
-    enabled = true;
+    // 2c. AgentToolRegistry + ctx.tools.include() + host: "independent"
+    check("走 ctx.tools.include(AgentToolRegistry) 而非旧版 ctx.tools.register(..., { when })", includedRegistries.length === 1 && legacyRegisters.length === 0);
+    const registry = includedRegistries[0];
+    const allTools = registry.getAll();
+    check("注册全部 5 个工具且均声明 host: independent", allTools.length === 5 && allTools.every((t) => t.host === "independent"));
+    check("加载时为已有普通预设 Agent 暴露 5 个工具", registry.getAll(existingNormalAgent).length === 5);
+    check("加载时为已有 minimal 静默预设 Agent 隐藏全部工具", registry.getAll(existingSilentAgent).length === 0);
+
+    // 新创建的 Agent 通过 agent/created 同步
+    const newAgent = { id: "s3", session: { id: "s3", header: { agentPreset: "default" } } };
+    liveAgents.push(newAgent);
+    handlers["agent/created"]({ agent: newAgent });
+    check("agent/created 为新建普通 Agent 暴露 5 个工具", registry.getAll(newAgent).length === 5);
+
+    // 运行中切换预设（session/event -> agent-preset/selected）即时更新工具可见性
+    handlers["session/event"](newAgent.session, { type: "agent-preset/selected", data: { agentPreset: "minimal" } });
+    check("切换到 minimal 预设后隐藏该 Agent 全部工具", registry.getAll(newAgent).length === 0);
+    handlers["session/event"](newAgent.session, { type: "agent-preset/selected", data: { agentPreset: "default" } });
+    check("切回普通预设后恢复该 Agent 全部 5 个工具", registry.getAll(newAgent).length === 5);
+
+    // 设置页关闭/开启 enabled 即时同步全部实时 Agent
+    const callSettingsUpdate = async (patch) => {
+      const res = { status: 0, body: null, writeHead(s) { this.status = s; }, end(p) { this.body = JSON.parse(p); } };
+      await routes[0].handler(
+        {
+          method: "POST",
+          url: "/memory-rag/api/settings.update",
+          headers: { host: "127.0.0.1:2396", origin: "http://127.0.0.1:2396", "sec-fetch-site": "same-origin", "content-type": "application/json" },
+          async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ section: patch })); },
+        },
+        res,
+        { principal: { kind: "owner" } },
+      );
+      return res;
+    };
+    const disableRes = await callSettingsUpdate({ enabled: false });
+    check("settings.update 关闭 enabled 后全部 Agent 工具清空", disableRes.status === 200 && registry.getAll(existingNormalAgent).length === 0 && registry.getAll(newAgent).length === 0);
+    const enableRes = await callSettingsUpdate({ enabled: true });
+    check("settings.update 开启 enabled 后非静默 Agent 恢复 5 个工具", enableRes.status === 200 && registry.getAll(existingNormalAgent).length === 5 && registry.getAll(existingSilentAgent).length === 0);
+
+    const normalCtx = { agent: existingNormalAgent };
 
     // 2d. isConcurrencySafe
-    const byName = Object.fromEntries(toolRegs.map((r) => [r.def.name, r.def]));
+    const byName = Object.fromEntries(allTools.map((def) => [def.name, def]));
     check("memory_rag_search 标记 isConcurrencySafe() === true", byName.memory_rag_search.isConcurrencySafe?.({}) === true);
     check("memory_rag_history 标记 isConcurrencySafe() === true", byName.memory_rag_history.isConcurrencySafe?.({}) === true);
     check(
@@ -258,9 +362,10 @@ console.log("\n=== 2. 宿主插件契约（when / isConcurrencySafe / signal / i
     );
     check("取消后重试相同 query 仍能正常注入", retryDecision.messages.length === 2, `len=${retryDecision.messages.length}`);
 
-    // 释放所有清理回调，验证 settings.configure 的 disposer 被调用
+    // 释放所有清理回调，验证 settings.configure 与 AgentToolRegistry 的 disposer 均被调用
     for (const fn of cleanups) fn();
     check("卸载时释放 settings.configure({ auto: false })", unconfigured === 1, `unconfigured=${unconfigured}`);
+    check("卸载时释放 ctx.tools.include 与 5 个工具注册", unincluded === 1 && registry.disposedTools === 5, `unincluded=${unincluded}, disposed=${registry.disposedTools}`);
   } finally {
     rmSync(workdir, { recursive: true, force: true });
   }

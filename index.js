@@ -33,7 +33,7 @@ export { chunkMarkdown } from "./lib/store.js";
 export { cosine } from "./lib/retrieve.js";
 
 export const name = "memory-rag";
-// webServer / connection / settings / credentials 均是可选依赖（无 Web 面的 profile 可能缺失），通过 ctx.inject 按需挂接。
+// agents / webServer / connection / settings / credentials 均按需通过 ctx.inject 挂接（无 Web 面或最小测试夹具时可优雅降级）。
 export const inject = ["systemPrompt", "tools"];
 export { Config };
 
@@ -105,10 +105,15 @@ export function apply(ctx, config) {
 
   const defineTool = requireHostExport("@deepseek-ai/dsh-tools", "defineTool");
   const createUserMessage = requireHostExport("@deepseek-ai/dsh-llm", "createUserMessage");
+  const AgentToolRegistry =
+    typeof ctx.tools?.include === "function"
+      ? requireHostExport("@deepseek-ai/dsh-tools/pipeline", "AgentToolRegistry")
+      : undefined;
 
-  // 宿主可选服务：凭据与 settings 面（缺失只降级对应功能）。
+  // 宿主可选服务：凭据、settings 与 agents 注册表（缺失只降级对应功能）。
   let credentials;
   let settingsFace = null;
+  let agentsRegistry = null;
   const getSettingsFace = () => settingsFace;
 
   async function keyOf(provider = "api") {
@@ -145,11 +150,20 @@ export function apply(ctx, config) {
   }
 
   const presetBySession = new Map();
-  ctx.on("session/event", (session, event) => {
-    if (!session || event?.type !== "agent-preset/selected") return;
-    const preset = event.data?.agentPreset;
-    if (typeof preset === "string" && preset !== "") setBounded(presetBySession, session.id, preset);
-  });
+  let syncAllAgentTools = () => {};
+  let syncAgentTools = () => {};
+  ctx.on(
+    "session/event",
+    (session, event) => {
+      if (!session || event?.type !== "agent-preset/selected") return;
+      const preset = event.data?.agentPreset;
+      if (typeof preset === "string" && preset !== "") {
+        setBounded(presetBySession, session.id, preset);
+        syncAllAgentTools();
+      }
+    },
+    { global: true },
+  );
   const presetOf = (session) => {
     if (!session) return undefined;
     const switched = presetBySession.get(session.id);
@@ -176,6 +190,8 @@ export function apply(ctx, config) {
     m.content.some((p) => p?.type === "text");
 
   ctx.on("agent/pre-step", async ({ agent, messages, signal }, next) => {
+    // 兜底同步当前 Agent 的工具可见性（捕获通过配置文件热修改 enabled / silentPresets 的情况）。
+    syncAgentTools(agent);
     const decision = await next();
     try {
       if (decision.kind !== "enter" || signal?.aborted) return decision;
@@ -241,6 +257,8 @@ export function apply(ctx, config) {
     order: 60,
     // 禁用变量插值，防止 storePath 中含 `{{...}}` 字面量导致 renderPrompt 抛错。
     interpolate: false,
+    // DSH v0.3.0+：插件停用或切换到静默预设后向已见过本节的会话声明退出通知。
+    retirement: "记忆检索插件（memory-rag）当前已停用或在当前预设下静默，以上记忆工具与自动注入规则不再适用。",
     text: (context) => {
       if (!live().enabled) return "";
       if (isSilent(context?.agent?.session)) return "";
@@ -258,10 +276,11 @@ export function apply(ctx, config) {
     },
   });
 
-  // ---------- 5 个记忆工具 ----------
-  registerMemoryTools({
+  // ---------- 5 个记忆工具（DSH v0.3.0 AgentToolRegistry 按 Agent 同步可见性）----------
+  const toolRegistryHandle = registerMemoryTools({
     ctx,
     defineTool,
+    AgentToolRegistry,
     getConfig: live,
     isSilent,
     store,
@@ -269,7 +288,57 @@ export function apply(ctx, config) {
     embedChunks: provider.embedChunks,
   });
 
-  // ---------- 可选服务：凭据 / settings / webServer ----------
+  // 宿主提供 ctx.agents 时直接遍历实时 Agent 列表；缺失时（离线测试夹具）回退有界跟踪集。
+  const trackedAgents = new Set();
+  const trackFallbackAgent = (agent) => {
+    if (!agent || agentsRegistry) return;
+    if (trackedAgents.has(agent)) trackedAgents.delete(agent);
+    trackedAgents.add(agent);
+    if (trackedAgents.size > MAX_SESSION_CACHE) {
+      const oldest = trackedAgents.values().next().value;
+      trackedAgents.delete(oldest);
+    }
+  };
+  syncAgentTools = (agent) => {
+    if (!agent) return;
+    trackFallbackAgent(agent);
+    toolRegistryHandle.syncAgent(agent);
+  };
+  syncAllAgentTools = () => {
+    if (agentsRegistry && typeof agentsRegistry.list === "function") {
+      for (const agent of agentsRegistry.list()) toolRegistryHandle.syncAgent(agent);
+      return;
+    }
+    for (const agent of trackedAgents) toolRegistryHandle.syncAgent(agent);
+  };
+
+  ctx.on("agent/created", ({ agent } = {}) => {
+    syncAgentTools(agent);
+  });
+  ctx.on("agent/disposed", ({ agent } = {}) => {
+    if (agent) trackedAgents.delete(agent);
+    syncAllAgentTools();
+  });
+
+  // ---------- 可选服务：agents / 凭据 / settings / webServer ----------
+  ctx.inject(["agents"], (scoped) => {
+    agentsRegistry = scoped.agents;
+    trackedAgents.clear();
+    // 插件晚于已有 Agent 加载时不会收到历史 agent/created，需立即补齐同步。
+    syncAllAgentTools();
+    if (typeof scoped.effect === "function") {
+      scoped.effect(() => () => {
+        if (agentsRegistry === scoped.agents) agentsRegistry = null;
+      });
+    }
+  });
+  if (!agentsRegistry && typeof ctx.get === "function") {
+    const existingAgents = ctx.get("agents");
+    if (existingAgents && typeof existingAgents.list === "function") {
+      agentsRegistry = existingAgents;
+      syncAllAgentTools();
+    }
+  }
   ctx.inject(["credentials"], (scoped) => {
     credentials = scoped.credentials;
     if (typeof scoped.effect === "function") {
@@ -313,6 +382,7 @@ export function apply(ctx, config) {
       deps: {
         getConfig: live,
         getSettingsFace,
+        onConfigChanged: syncAllAgentTools,
         storeStats: async () => {
           await store.ready();
           return store.storeStats();
