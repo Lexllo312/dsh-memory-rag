@@ -375,7 +375,8 @@ export function apply(ctx, config) {
     }
   });
 
-  // webServer 与 connection 成对注入：无宿主 connection 准入服务时不挂载管理面路由（fail-closed）。
+  // webServer / connection / connection.authentication 联合注入：
+  // 保证 connection.admit() 在 DSH v0.3.0+ 下可访问已注入的 authentication 服务，缺失任一服务时不挂载管理面路由（fail-closed）。
   ctx.inject(["webServer", "connection", "connection.authentication"], (scoped) => {
     registerApi({
       ctx: scoped,

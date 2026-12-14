@@ -1,5 +1,11 @@
 # 更新日志（Changelog）
 
+## [0.6.1] - 2026-12-14
+
+### DSH `v0.3.0-rc.2` 对齐与准入修复
+- **设置页准入修复**：`index.js` 将管理面路由依赖补齐为 `ctx.inject(["webServer", "connection", "connection.authentication"], ...)`，修复 DSH `0.3.0` 下调用 `connection.admit(req)` 时因未注入 `connection.authentication` 导致的设置页 403，并在 `tests/check-dsh-compat.mjs` 与 `tests/check-audit-fixes.mjs` 中补充回归断言。
+- **清单与文档对齐**：`package.json` 升级 `engines.dsh` 至 `^0.3.0-rc.2`，同步更新 `README.md`、`docs/architecture.md` 与 `tests/README.md`。
+
 ## [0.6.0] - 2026-12-13
 
 ### DSH `v0.3.0-rc.1` 契约对齐

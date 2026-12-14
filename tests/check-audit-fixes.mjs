@@ -359,7 +359,7 @@ console.log("\n=== 4. index.js 全链路回归（并发写、版本链、降级�
             handlers[event] = fn;
           },
           inject: (deps, cb) => {
-            if (deps.includes("webServer") && deps.includes("connection")) {
+            if (deps.includes("webServer") && deps.includes("connection") && deps.includes("connection.authentication")) {
               const connection = {
                 requestRejection: () => undefined,
                 admit: () => ({ peer: { principal: { kind: "owner" } } }),
@@ -390,7 +390,7 @@ console.log("\n=== 4. index.js 全链路回归（并发写、版本链、降级�
       localAutoStart: false,
       dims: 4,
     });
-    // 4a.5 若宿主仅有 webServer 而无 connection，index.js 必须不挂载管理面路由（fail-closed）
+    // 4a.5 若宿主仅有 webServer（或缺少 connection.authentication），index.js 必须不挂载管理面路由（fail-closed）
     const webOnlyRoutes = [];
     apply(
       {
@@ -398,7 +398,9 @@ console.log("\n=== 4. index.js 全链路回归（并发写、版本链、降级�
         tools: { register: () => {} },
         on: () => {},
         inject: (deps, cb) => {
-          if (deps.every((d) => d === "webServer")) cb({ webServer: { register: (r) => webOnlyRoutes.push(r) } });
+          if (deps.every((d) => d === "webServer" || d === "connection")) {
+            cb({ webServer: { register: (r) => webOnlyRoutes.push(r) } });
+          }
         },
         get: () => undefined,
         effect: (fn) => {
@@ -412,7 +414,7 @@ console.log("\n=== 4. index.js 全链路回归（并发写、版本链、降级�
         localAutoStart: false,
       },
     );
-    check("缺失 connection 服务时不挂载 /memory-rag/api 路由", webOnlyRoutes.length === 0, webOnlyRoutes.length);
+    check("缺失 connection 或 connection.authentication 时不挂载 /memory-rag/api 路由", webOnlyRoutes.length === 0, webOnlyRoutes.length);
 
     // status 自动等待 ready()，无需手动 sleep
     const callRoute = async (route, action, body = {}) => {
