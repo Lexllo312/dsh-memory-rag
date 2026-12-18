@@ -1,5 +1,10 @@
 # 更新日志（Changelog）
 
+## [0.6.2] - 2026-12-18
+
+### DSH `v0.3.0-rc.4` 对齐
+- **清单与契约核验**：`package.json` 升级 `engines.dsh` 至 `^0.3.0-rc.4`；核验通过 DSH `v0.3.0-rc.3` / `v0.3.0-rc.4` 的 `cordis@4.2.1`、`schemastery@3.20.1` 与内置 `chat` 预设工具白名单限制（`AgentToolRegistry` 自动遵循预设工具限制），同步更新 `README.md`、`docs/architecture.md` 与 `tests/check-dsh-compat.mjs`。
+
 ## [0.6.1] - 2026-12-14
 
 ### DSH `v0.3.0-rc.2` 对齐与准入修复
