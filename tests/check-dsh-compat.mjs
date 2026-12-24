@@ -1,5 +1,5 @@
-// DSH v0.3.0-rc.4 契约对齐离线回归测试：
-//   1. package.json manifest（manifestVersion、engines.node ^24.22.3 || >=26.13.1、engines.dsh ^0.3.0-rc.4、icon、locale exports/files）
+// DSH v0.3.0-rc.5 契约对齐离线回归测试：
+//   1. package.json manifest（manifestVersion、engines.node ^24.22.3 || >=26.13.1、engines.dsh ^0.3.0-rc.5、icon、locale exports/files）
 //   2. 工具注册表重构：AgentToolRegistry + ctx.tools.include() + host: "independent"（按 Agent 同步可见性：已有 Agent / agent/created / session/event / enabled 切换）
 //   3. 只读工具并行安全标记 isConcurrencySafe
 //   4. 协作式取消信号（exec.signal 与 agent/pre-step signal，含 DSH 取消原因对象）
@@ -76,12 +76,12 @@ function check(label, condition, detail) {
   }
 }
 
-console.log("=== 1. package.json manifest 与展示元信息（DSH v0.3.0-rc.4）===");
+console.log("=== 1. package.json manifest 与展示元信息（DSH v0.3.0-rc.5）===");
 {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   check("dsh.manifestVersion === 1", pkg.dsh?.manifestVersion === 1, JSON.stringify(pkg.dsh));
   check("engines.node 对齐 ^24.22.3 || >=26.13.1", pkg.engines?.node === "^24.22.3 || >=26.13.1", JSON.stringify(pkg.engines));
-  check("engines.dsh 声明 ^0.3.0-rc.4", pkg.engines?.dsh === "^0.3.0-rc.4", JSON.stringify(pkg.engines));
+  check("engines.dsh 声明 ^0.3.0-rc.5", pkg.engines?.dsh === "^0.3.0-rc.5", JSON.stringify(pkg.engines));
   check("声明 package.json.icon 且导出 ./icon", pkg.icon === "./icon.svg" && pkg.exports?.["./icon"] === "./icon.svg");
   const iconUrl = new URL("../icon.svg", import.meta.url);
   check("icon.svg 存在且 <= 256 KiB", existsSync(iconUrl) && statSync(iconUrl).size <= 256 * 1024);

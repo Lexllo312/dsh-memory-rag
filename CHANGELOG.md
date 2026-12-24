@@ -1,5 +1,10 @@
 # 更新日志（Changelog）
 
+## [0.6.3] - 2026-12-24
+
+### DSH `v0.3.0-rc.5` 对齐
+- **清单与契约核验**：`package.json` 升级 `engines.dsh` 至 `^0.3.0-rc.5`；核验通过 DSH `v0.3.0-rc.5` 变更（仅含 `pwsh` 省略 `description` 兼容与超时转后台状态展示修复，插件宿主与客户端契约、`cordis@4.2.1`、`schemastery@3.20.1` 及 `engines.node` 均无破坏性变更），同步更新 `README.md`、`docs/architecture.md`、`tests/README.md` 与 `tests/check-dsh-compat.mjs`。
+
 ## [0.6.2] - 2026-12-18
 
 ### DSH `v0.3.0-rc.4` 对齐

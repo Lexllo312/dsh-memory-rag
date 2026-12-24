@@ -4,8 +4,8 @@
 
 ## 目标宿主与契约
 
-- 目标宿主：**DeepSeek Harness `v0.3.0-rc.4`**，运行时要求 **Node.js `^24.22.3 || >=26.13.1`**。
-- 清单声明：`dsh.manifestVersion: 1`、`engines.node` / `engines.dsh: "^0.3.0-rc.4"`、`icon.svg`、`locale/{en,zh}.json`。
+- 目标宿主：**DeepSeek Harness `v0.3.0-rc.5`**，运行时要求 **Node.js `^24.22.3 || >=26.13.1`**。
+- 清单声明：`dsh.manifestVersion: 1`、`engines.node` / `engines.dsh: "^0.3.0-rc.5"`、`icon.svg`、`locale/{en,zh}.json`。
 - 宿主交互：
   - `AgentToolRegistry`（`@deepseek-ai/dsh-tools/pipeline`）+ `ctx.tools.include(registry)`：按 Agent 动态同步工具可见性（监听 `agent/created`、`agent/disposed`、`session/event`、`ctx.agents.list()` 与设置变更），停用或命中 `silentPresets` 时对模型和 PTC 隐藏全部 5 个工具；全部工具声明 `host: "independent"`，`memory_rag_search` / `memory_rag_history` 声明 `isConcurrencySafe: () => true`。
   - `ctx.systemPrompt.section({ interpolate: false, retirement })`：禁用变量插值并在停用/静默时提供退出通知。
