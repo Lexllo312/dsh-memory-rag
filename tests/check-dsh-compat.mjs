@@ -1,5 +1,5 @@
-// DSH v0.3.0-rc.5 契约对齐离线回归测试：
-//   1. package.json manifest（manifestVersion、engines.node ^24.22.3 || >=26.13.1、engines.dsh ^0.3.0-rc.5、icon、locale exports/files）
+// DSH v0.4.0-rc.1 契约对齐离线回归测试：
+//   1. package.json manifest（manifestVersion、engines.node ^24.22.3 || >=26.13.1、engines.dsh ^0.4.0-rc.1、icon、locale exports/files）
 //   2. 工具注册表重构：AgentToolRegistry + ctx.tools.include() + host: "independent"（按 Agent 同步可见性：已有 Agent / agent/created / session/event / enabled 切换）
 //   3. 只读工具并行安全标记 isConcurrencySafe
 //   4. 协作式取消信号（exec.signal 与 agent/pre-step signal，含 DSH 取消原因对象）
@@ -76,12 +76,12 @@ function check(label, condition, detail) {
   }
 }
 
-console.log("=== 1. package.json manifest 与展示元信息（DSH v0.3.0-rc.5）===");
+console.log("=== 1. package.json manifest 与展示元信息（DSH v0.4.0-rc.1）===");
 {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   check("dsh.manifestVersion === 1", pkg.dsh?.manifestVersion === 1, JSON.stringify(pkg.dsh));
   check("engines.node 对齐 ^24.22.3 || >=26.13.1", pkg.engines?.node === "^24.22.3 || >=26.13.1", JSON.stringify(pkg.engines));
-  check("engines.dsh 声明 ^0.3.0-rc.5", pkg.engines?.dsh === "^0.3.0-rc.5", JSON.stringify(pkg.engines));
+  check("engines.dsh 声明 ^0.4.0-rc.1", pkg.engines?.dsh === "^0.4.0-rc.1", JSON.stringify(pkg.engines));
   check("声明 package.json.icon 且导出 ./icon", pkg.icon === "./icon.svg" && pkg.exports?.["./icon"] === "./icon.svg");
   const iconUrl = new URL("../icon.svg", import.meta.url);
   check("icon.svg 存在且 <= 256 KiB", existsSync(iconUrl) && statSync(iconUrl).size <= 256 * 1024);
@@ -172,7 +172,7 @@ console.log("\n=== 2. 宿主插件契约（AgentToolRegistry / host: independent
           });
           cleanups.push(...scopedCleanups);
         }
-        if (deps.includes("webServer") && deps.includes("connection") && deps.includes("connection.authentication")) {
+        if (deps.includes("webServer") && deps.includes("connection") && deps.includes("connection:authentication")) {
           const connection = { admit: () => ({ peer: { principal: { kind: "owner" } } }) };
           cb({
             webServer: { register: (route) => routes.push(route) },
@@ -245,11 +245,11 @@ console.log("\n=== 2. 宿主插件契约（AgentToolRegistry / host: independent
       `calls=${configureCalls.length}, auto=${configureCalls[0]?.presentation?.auto}`,
     );
 
-    // 2b.5 管理面路由显式声明 connection.authentication 依赖（防止 DSH 0.3.0 下 connection.admit 403）
+    // 2b.5 管理面路由显式声明 connection:authentication 依赖（Cordis 4.3.0 关联服务键名使用冒号，防止 connection.admit 403）
     check(
-      "管理面路由联合注入 webServer + connection + connection.authentication",
+      "管理面路由联合注入 webServer + connection + connection:authentication",
       injectDeps.some(
-        (deps) => deps.includes("webServer") && deps.includes("connection") && deps.includes("connection.authentication"),
+        (deps) => deps.includes("webServer") && deps.includes("connection") && deps.includes("connection:authentication"),
       ),
       JSON.stringify(injectDeps),
     );

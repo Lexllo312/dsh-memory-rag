@@ -375,9 +375,9 @@ export function apply(ctx, config) {
     }
   });
 
-  // webServer / connection / connection.authentication 联合注入：
+  // webServer / connection / connection:authentication 联合注入（DSH v0.4.0 / Cordis 4.3.0 关联服务键名使用冒号）：
   // 保证 connection.admit() 在 DSH v0.3.0+ 下可访问已注入的 authentication 服务，缺失任一服务时不挂载管理面路由（fail-closed）。
-  ctx.inject(["webServer", "connection", "connection.authentication"], (scoped) => {
+  ctx.inject(["webServer", "connection", "connection:authentication"], (scoped) => {
     registerApi({
       ctx: scoped,
       deps: {

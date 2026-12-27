@@ -1,5 +1,11 @@
 # 更新日志（Changelog）
 
+## [0.7.0] - 2026-12-28
+
+### DSH `v0.4.0-rc.1` 对齐
+- **Cordis 4.3.0 关联服务键名迁移（`cordis-associate-colon`）**：`index.js` 将管理面联合注入从 `connection.authentication` 迁移至 `connection:authentication`，并同步更新 `tests/check-dsh-compat.mjs` 与 `tests/check-audit-fixes.mjs` 的回归断言。
+- **清单与契约核验**：`package.json` 升级 `engines.dsh` 至 `^0.4.0-rc.1`；核验通过 DSH `v0.4.0-rc.1`（`cordis@4.3.0`、`schemastery@3.21.0`）的 `ctx.on()` `EventOptions` 对象约束、`AgentToolRegistry` + `ctx.tools.include()`、`systemPrompt.section`、`settings.configure`、`credentials` 与客户端槽位契约，同步更新 `README.md`、`docs/architecture.md` 与 `tests/README.md`。
+
 ## [0.6.3] - 2026-12-24
 
 ### DSH `v0.3.0-rc.5` 对齐
