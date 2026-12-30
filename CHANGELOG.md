@@ -1,5 +1,10 @@
 # 更新日志（Changelog）
 
+## [0.7.1] - 2026-12-30
+
+### DSH `v0.4.0-rc.2` 对齐
+- **清单与契约核验**：`package.json` 升级 `engines.dsh` 至 `^0.4.0-rc.2`；核验通过 DSH `v0.4.0-rc.2` 变更（仅含新建文本文件默认权限 `0644`、侧栏样式重排优化与分叉按钮修复，插件不依赖 `ctx.fs.writeText`，宿主/客户端契约与 `cordis@4.3.0`、`schemastery@3.21.0` 均无破坏性变更），同步更新 `README.md`、`docs/architecture.md`、`tests/README.md` 与 `tests/check-dsh-compat.mjs`。
+
 ## [0.7.0] - 2026-12-28
 
 ### DSH `v0.4.0-rc.1` 对齐
